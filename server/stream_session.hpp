@@ -182,6 +182,11 @@ public:
     /// Get the sessions PCM stream
     const streamreader::PcmStreamPtr pcmStream() const;
 
+    /// Atomically switch to a new PCM stream, sending its codec header after
+    /// all currently queued messages have been flushed. This ensures that old-format
+    /// PCM chunks cannot be interleaved between the new codec header and new-format data.
+    void switchStream(streamreader::PcmStreamPtr newStream);
+
     /// Authentication info attached to this session
     AuthInfo authinfo;
 

@@ -125,3 +125,59 @@ void StreamSession::setBufferMs(size_t bufferMs)
 {
     bufferMs_ = bufferMs;
 }
+
+
+void StreamSession::switchStream(PcmStreamPtr newStream)
+{
+    boost::asio::post(strand_, [this, self = shared_from_this(), newStream = std::move(newStream)]() mutable
+    {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            pcm_stream_ = std::move(newStream);
+        }
+
+        if (pcm_stream_)
+        {
+            auto header = pcm_stream_->getHeader();
+            if (header)
+            {
+                shared_const_buffer buffer(*header);
+                messages_.push_back(std::move(buffer));
+
+                if (messages_.size() == 1)
+                    sendNext();
+            }
+        }
+    });
+}
+
+
+void StreamSession::switchStream(PcmStreamPtr newStream)
+{
+    boost::asio::post(strand_, [this, self = shared_from_this(), newStream = std::move(newStream)]() mutable
+    {
+        // 1. Switch the pcm_stream_ under lock so that concurrent onChunkEncoded
+        //    calls on other strands will no longer match this session and won't
+        //    enqueue any more old-format chunks.
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            pcm_stream_ = std::move(newStream);
+        }
+
+        // 2. Send the new codec header. Since all old-format chunks were already
+        //    queued before this lambda runs on the strand, the header is guaranteed
+        //    to appear after the last old-format chunk in the message deque.
+        if (pcm_stream_)
+        {
+            auto header = pcm_stream_->getHeader();
+            if (header)
+            {
+                shared_const_buffer buffer(*header);
+                messages_.push_back(std::move(buffer));
+
+                if (messages_.size() == 1)
+                    sendNext();
+            }
+        }
+    });
+}

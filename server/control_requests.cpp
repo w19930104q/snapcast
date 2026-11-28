@@ -474,9 +474,7 @@ void GroupSetStreamRequest::execute(const jsonrpcpp::request_ptr& request, AuthI
         session_ptr session = getStreamServer().getStreamSession(client->id);
         if (session && (session->pcmStream() != stream))
         {
-            // session->send(stream->getMeta());
-            session->send(stream->getHeader());
-            session->setPcmStream(stream);
+            session->switchStream(stream);
         }
     }
 
@@ -551,9 +549,7 @@ void GroupSetClientsRequest::execute(const jsonrpcpp::request_ptr& request, Auth
         session_ptr session = getStreamServer().getStreamSession(client->id);
         if (session && stream && (session->pcmStream() != stream))
         {
-            // session->send(stream->getMeta());
-            session->send(stream->getHeader());
-            session->setPcmStream(stream);
+            session->switchStream(stream);
         }
     }
 
