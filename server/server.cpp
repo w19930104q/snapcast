@@ -398,10 +398,9 @@ void Server::onMessageReceived(const std::shared_ptr<StreamSession>& streamSessi
 
         // LOG(DEBUG, LOG_TAG) << "Sending meta data to " << streamSession->clientId << "\n";
         // streamSession->send(stream->getMeta());
-        streamSession->setPcmStream(stream);
         auto headerChunk = stream->getHeader();
+        streamSession->switchStream(stream, headerChunk);
         LOG(DEBUG, LOG_TAG) << "Sending codec header to " << streamSession->clientId << "\n";
-        streamSession->send(headerChunk);
 
         if (newGroup)
         {

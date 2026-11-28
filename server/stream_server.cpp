@@ -105,9 +105,9 @@ void StreamServer::onChunkEncoded(const PcmStream* pcmStream, bool isDefaultStre
         }
 
         if (!session->pcmStream() && isDefaultStream) //->getName() == "default")
-            session->send(buffer);
+            session->sendPcmChunk(buffer, pcmStream);
         else if (session->pcmStream().get() == pcmStream)
-            session->send(buffer);
+            session->sendPcmChunk(buffer, pcmStream);
     }
 }
 

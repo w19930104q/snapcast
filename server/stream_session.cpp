@@ -56,6 +56,63 @@ const PcmStreamPtr StreamSession::pcmStream() const
 }
 
 
+void StreamSession::switchStream(PcmStreamPtr pcmStream, const msg::message_ptr& header)
+{
+    shared_const_buffer header_buf(*header);
+    boost::asio::post(strand_, [this, self = shared_from_this(), pcmStream = std::move(pcmStream), header_buf = std::move(header_buf)]() mutable
+    {
+        // Flush all queued PCM chunks that haven't been sent yet
+        messages_.erase(std::remove_if(messages_.begin(), messages_.end(),
+                                       [](const shared_const_buffer& buffer)
+        {
+            return buffer.message().is_pcm_chunk && !buffer.on_air;
+        }), messages_.end());
+
+        // Atomically switch the PCM stream under the mutex
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            pcm_stream_ = std::move(pcmStream);
+        }
+
+        // Queue the codec header so it precedes any new-stream PCM chunks
+        messages_.push_back(std::move(header_buf));
+        if (messages_.size() == 1)
+            sendNext();
+    });
+}
+
+
+void StreamSession::sendPcmChunk(shared_const_buffer const_buf, const streamreader::PcmStream* expected_stream)
+{
+    boost::asio::post(strand_, [this, self = shared_from_this(), const_buf = std::move(const_buf), expected_stream]() mutable
+    {
+        // Drop PCM chunks whose source stream no longer matches the session's current stream.
+        // `expected_stream` is never null; a nullptr session stream means "default stream",
+        // and onChunkEncoded only dispatches default-stream chunks when isDefaultStream is true.
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (pcm_stream_ && pcm_stream_.get() != expected_stream)
+                return; // stream has changed – drop stale chunk
+        }
+
+        // Cleanup expired PCM chunks (same logic as send())
+        messages_.erase(std::remove_if(messages_.begin(), messages_.end(),
+                                       [this](const shared_const_buffer& buffer)
+        {
+            const auto& msg = buffer.message();
+            if (!msg.is_pcm_chunk || buffer.on_air)
+                return false;
+            auto age = chronos::clk::now() - msg.rec_time;
+            return (age > std::chrono::milliseconds(bufferMs_) + 100ms);
+        }), messages_.end());
+
+        messages_.push_back(std::move(const_buf));
+        if (messages_.size() == 1)
+            sendNext();
+    });
+}
+
+
 void StreamSession::sendNext()
 {
     auto& buffer = messages_.front();

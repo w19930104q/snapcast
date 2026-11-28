@@ -181,6 +181,8 @@ public:
     void setPcmStream(streamreader::PcmStreamPtr pcmStream);
     /// Get the sessions PCM stream
     const streamreader::PcmStreamPtr pcmStream() const;
+    /// Atomically switch to a new PCM stream, sending the header and flushing stale chunks
+    void switchStream(streamreader::PcmStreamPtr pcmStream, const msg::message_ptr& header);
 
     /// Authentication info attached to this session
     AuthInfo authinfo;
@@ -188,6 +190,9 @@ public:
 protected:
     /// Send next message from "messages_"
     void sendNext();
+
+    /// Send a PCM chunk bound to @p expected_stream; dropped inside the strand if the session has switched away
+    void sendPcmChunk(shared_const_buffer const_buf, const streamreader::PcmStream* expected_stream);
 
     msg::BaseMessage baseMessage_;                             ///< base message buffer
     std::vector<char> buffer_;                                 ///< buffer
