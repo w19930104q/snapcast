@@ -198,4 +198,5 @@ protected:
     boost::asio::strand<boost::asio::any_io_executor> strand_; ///< strand to sync IO on
     std::deque<shared_const_buffer> messages_;                 ///< messages to be sent
     mutable std::mutex mutex_;                                 ///< protect pcm_stream_
+   chronos::time_point_clk send_window_head_;                 ///< rec_time of the newest PCM chunk in the send window
 };
